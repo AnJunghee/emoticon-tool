@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+    <head>
+        <meta charset="UTF-8" />
+        <title>32 Crop Export</title>
+
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+        <style>
+            body {
+                font-family: Arial;
+                background: #f3f3f3;
+                text-align: center;
+                padding: 30px;
+            }
+            #preview {
+                max-width: 600px;
+                max-height: 600px;
+                border: 1px solid #ccc;
+                margin: 20px auto;
+                display: none;
+            }
+            button {
+                padding: 15px 30px;
+                font-size: 18px;
+                cursor: pointer;
+            }
+        </style>
+    </head>
+
+    <body>
+        <h2>2600×2600 PNG Cropper</h2>
+
+        <input type="file" id="file" accept="image/*" /><br />
+
+        <img id="preview" />
+
+        <br /><br />
+
+        <button id="export">32개 PNG 다운로드</button>
+
+        <p id="status"></p>
+
+        <hr style="margin: 60px 0" />
+
+        <h2>360 → 78 자동 여백 제거</h2>
+
+        <input type="file" id="resizeInput" accept="image/png" />
+
+        <br /><br />
+
+        <div
+            style="
+                display: flex;
+                justify-content: center;
+                gap: 60px;
+                align-items: flex-start;
+                flex-wrap: wrap;
+            "
+        >
+            <div>
+                <h3>원본</h3>
+                <img
+                    id="resizePreview"
+                    style="
+                        width: 360px;
+                        height: 360px;
+                        border: 1px solid #ccc;
+                        object-fit: contain;
+                        background: #eee;
+                    "
+                />
+            </div>
+
+            <div>
+                <h3>결과 (78x78)</h3>
+
+                <canvas
+                    id="resultCanvas"
+                    width="78"
+                    height="78"
+                    style="
+                        width: 234px;
+                        height: 234px;
+                        border: 1px solid #ccc;
+                        image-rendering: pixelated;
+                        background: #eee;
+                    "
+                >
+                </canvas>
+
+                <br /><br />
+
+                <button id="resizeBtn">여백 제거 + 78x78 만들기</button>
+
+                <br /><br />
+
+                <button id="download78Btn" disabled>PNG 다운로드</button>
+            </div>
+        </div>
+
+        <script>
+            const crops = [
+                { x: 70, y: 49, width: 360, height: 360 },
+                { x: 490, y: 49, width: 360, height: 360 },
+                { x: 910, y: 49, width: 360, height: 360 },
+                { x: 1330, y: 49, width: 360, height: 360 },
+                { x: 1750, y: 49, width: 360, height: 360 },
+                { x: 2170, y: 49, width: 360, height: 360 },
+
+                { x: 70, y: 478, width: 360, height: 360 },
+                { x: 490, y: 478, width: 360, height: 360 },
+                { x: 910, y: 478, width: 360, height: 360 },
+                { x: 1330, y: 478, width: 360, height: 360 },
+                { x: 1750, y: 478, width: 360, height: 360 },
+                { x: 2170, y: 478, width: 360, height: 360 },
+
+                { x: 70, y: 906, width: 360, height: 360 },
+                { x: 490, y: 906, width: 360, height: 360 },
+                { x: 910, y: 906, width: 360, height: 360 },
+                { x: 1330, y: 906, width: 360, height: 360 },
+                { x: 1750, y: 906, width: 360, height: 360 },
+                { x: 2170, y: 906, width: 360, height: 360 },
+
+                { x: 70, y: 1335, width: 360, height: 360 },
+                { x: 490, y: 1335, width: 360, height: 360 },
+                { x: 910, y: 1335, width: 360, height: 360 },
+                { x: 1330, y: 1335, width: 360, height: 360 },
+                { x: 1750, y: 1335, width: 360, height: 360 },
+                { x: 2170, y: 1335, width: 360, height: 360 },
+
+                { x: 70, y: 1763, width: 360, height: 360 },
+                { x: 490, y: 1763, width: 360, height: 360 },
+                { x: 910, y: 1763, width: 360, height: 360 },
+                { x: 1330, y: 1763, width: 360, height: 360 },
+                { x: 1750, y: 1763, width: 360, height: 360 },
+                { x: 2170, y: 1763, width: 360, height: 360 },
+
+                { x: 70, y: 2192, width: 360, height: 360 },
+                { x: 490, y: 2192, width: 360, height: 360 },
+            ];
+
+            const input = document.getElementById('file');
+            const preview = document.getElementById('preview');
+            const status = document.getElementById('status');
+
+            let img = new Image();
+
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const url = URL.createObjectURL(file);
+
+                img.onload = () => {
+                    if (img.width !== 2600 || img.height !== 2600) {
+                        alert('2600x2600 이미지만 가능합니다.');
+                        return;
+                    }
+
+                    preview.src = url;
+                    preview.style.display = 'block';
+                };
+
+                img.src = url;
+            };
+
+            document.getElementById('export').onclick = async () => {
+                if (!img.src) {
+                    alert('이미지를 선택하세요.');
+                    return;
+                }
+
+                const zip = new JSZip();
+
+                for (let i = 0; i < crops.length; i++) {
+                    status.innerHTML = `추출중 ${i + 1} / ${crops.length}`;
+
+                    const c = crops[i];
+
+                    const canvas = document.createElement('canvas');
+
+                    canvas.width = c.width;
+                    canvas.height = c.height;
+
+                    const ctx = canvas.getContext('2d');
+
+                    ctx.drawImage(
+                        img,
+                        c.x,
+                        c.y,
+                        c.width,
+                        c.height,
+                        0,
+                        0,
+                        c.width,
+                        c.height
+                    );
+
+                    const blob = await new Promise((r) =>
+                        canvas.toBlob(r, 'image/png')
+                    );
+
+                    const filename = String(i + 1).padStart(2, '0') + '.png';
+
+                    zip.file(filename, blob);
+                }
+
+                status.innerHTML = 'ZIP 생성중...';
+
+                const content = await zip.generateAsync({ type: 'blob' });
+
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(content);
+                a.download = 'cropped_images.zip';
+                a.click();
+
+                status.innerHTML = '완료!';
+            };
+
+            //--------------------------------------------------
+            // 360 → 78 자동 여백 제거
+            //--------------------------------------------------
+
+            const resizeInput = document.getElementById('resizeInput');
+            const resizePreview = document.getElementById('resizePreview');
+
+            const resizeBtn = document.getElementById('resizeBtn');
+            const download78Btn = document.getElementById('download78Btn');
+
+            const resultCanvas = document.getElementById('resultCanvas');
+            const resultCtx = resultCanvas.getContext('2d');
+
+            let resizeImage = new Image();
+
+            resizeInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+
+                if (!file) return;
+
+                const url = URL.createObjectURL(file);
+
+                resizeImage.onload = () => {
+                    if (
+                        resizeImage.width !== 360 ||
+                        resizeImage.height !== 360
+                    ) {
+                        alert('360×360 PNG만 가능합니다.');
+
+                        resizeInput.value = '';
+
+                        return;
+                    }
+
+                    resizePreview.src = url;
+                };
+
+                resizeImage.src = url;
+            });
+
+            resizeBtn.addEventListener('click', () => {
+                if (!resizeImage.src) {
+                    alert('이미지를 선택하세요.');
+
+                    return;
+                }
+
+                const tempCanvas = document.createElement('canvas');
+
+                tempCanvas.width = 360;
+
+                tempCanvas.height = 360;
+
+                const tempCtx = tempCanvas.getContext('2d');
+
+                tempCtx.clearRect(0, 0, 360, 360);
+
+                tempCtx.drawImage(resizeImage, 0, 0);
+
+                const imgData = tempCtx.getImageData(0, 0, 360, 360);
+
+                const data = imgData.data;
+
+                let minX = 360;
+                let minY = 360;
+                let maxX = -1;
+                let maxY = -1;
+
+                for (let y = 0; y < 360; y++) {
+                    for (let x = 0; x < 360; x++) {
+                        const alpha = data[(y * 360 + x) * 4 + 3];
+
+                        if (alpha > 0) {
+                            if (x < minX) minX = x;
+                            if (y < minY) minY = y;
+                            if (x > maxX) maxX = x;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+
+                if (maxX == -1) {
+                    alert('투명하지 않은 픽셀이 없습니다.');
+
+                    return;
+                }
+
+                const cropWidth = maxX - minX + 1;
+                const cropHeight = maxY - minY + 1;
+
+                resultCtx.clearRect(0, 0, 78, 78);
+
+                resultCtx.imageSmoothingEnabled = true;
+
+                resultCtx.drawImage(
+                    tempCanvas,
+                    minX,
+                    minY,
+                    cropWidth,
+                    cropHeight,
+                    0,
+                    0,
+                    78,
+                    78
+                );
+
+                download78Btn.disabled = false;
+            });
+
+            download78Btn.addEventListener('click', () => {
+                resultCanvas.toBlob((blob) => {
+                    const a = document.createElement('a');
+
+                    a.href = URL.createObjectURL(blob);
+
+                    a.download = '78x78.png';
+
+                    a.click();
+                }, 'image/png');
+            });
+        </script>
+    </body>
+</html>
